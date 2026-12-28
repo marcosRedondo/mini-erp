@@ -1,46 +1,31 @@
 package com.mrm.minierp.features.deliverynotes
 
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Notes
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.TextUnit
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalFocusManager
-import com.mrm.minierp.components.ClientSelector
-import com.mrm.minierp.database.ClientRepository
-import com.mrm.minierp.database.DeliveryNoteRepository
-import com.mrm.minierp.database.CompanyRepository
-import com.mrm.minierp.database.QuoteRepository
-import com.mrm.minierp.database.InvoiceRepository
-import com.mrm.minierp.utils.PdfGenerator
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import com.mrm.minierp.components.*
+import com.mrm.minierp.database.*
 import com.mrm.minierp.models.*
-import kotlinx.datetime.*
-import androidx.compose.ui.draw.alpha
-import com.mrm.minierp.components.VerticalScrollbar
+import com.mrm.minierp.utils.PdfGenerator
+import com.mrm.minierp.utils.parseLocalDateOrNull
+import com.mrm.minierp.utils.toDisplayString
+import kotlinx.coroutines.launch
+import kotlinx.datetime.Clock
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DeliveryNoteDetailScreen(
     clientRepository: ClientRepository,
@@ -60,47 +45,64 @@ fun DeliveryNoteDetailScreen(
     onNavigateToDashboard: () -> Unit = {}
 ) {
     val pdfGenerator = remember { PdfGenerator() }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
     var showDeleteDialog by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
+
     var clients by remember { mutableStateOf<List<Client>>(clientRepository.getAllClients()) }
-    var selectedClient by remember { 
-        mutableStateOf<Client?>(deliveryNote?.let { d -> clients.find { it.id == d.clientId } }) 
+    var selectedClient by remember {
+        mutableStateOf<Client?>(deliveryNote?.let { d -> clients.find { it.id == d.clientId } })
     }
-    
+
+    val createdClientId = clientRepository.lastCreatedClientId
+    LaunchedEffect(createdClientId) {
+        clients = clientRepository.getAllClients()
+        if (createdClientId != null && deliveryNote == null) {
+            clients.find { it.id == createdClientId }?.let {
+                selectedClient = it
+            }
+            clientRepository.clearLastCreatedClientId()
+        }
+    }
+
     val today = remember { Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date }
     var deliveryNoteDate by remember { mutableStateOf(deliveryNote?.date?.toString() ?: today.toString()) }
     var notes by remember { mutableStateOf(deliveryNote?.notes ?: "") }
     var deliveryNoteNumber by remember { mutableStateOf(deliveryNote?.number ?: "") }
     var currentQuoteId by remember { mutableStateOf(deliveryNote?.quoteId ?: fromQuoteId) }
     var currentInvoiceId by remember { mutableStateOf(deliveryNote?.invoiceId ?: fromInvoiceId) }
-    
+
     var nextKey by remember { mutableStateOf(0L) }
-    
-    val deliveryNoteLines = remember { 
+
+    val deliveryNoteLines = remember {
         mutableStateListOf<DeliveryNoteLineUIState>().apply {
             if (deliveryNote != null) {
-                addAll(deliveryNote.lines.map { 
-                    DeliveryNoteLineUIState(
-                        key = nextKey++, 
-                        line = it, 
-                        quantityText = if (it.quantity == 0.0) "" else it.quantity.toDisplayString(), 
-                        unitPriceText = if (it.unitPrice == 0.0) "" else it.unitPrice.toDisplayString()
-                    ) 
-                })
+                addAll(
+                    deliveryNote.lines.map {
+                        DeliveryNoteLineUIState(
+                            key = nextKey++,
+                            line = it,
+                            quantityText = if (it.quantity == 0.0) "" else it.quantity.toDisplayString(),
+                            unitPriceText = if (it.unitPrice == 0.0) "" else it.unitPrice.toDisplayString()
+                        )
+                    }
+                )
             } else if (isEmpty()) {
-                add(DeliveryNoteLineUIState(
-                    key = nextKey++, 
-                    line = DeliveryNoteLine(quantity = 1.0, concept = "", unitPrice = 0.0), 
-                    quantityText = "1", 
-                    unitPriceText = ""
-                ))
+                add(
+                    DeliveryNoteLineUIState(
+                        key = nextKey++,
+                        line = DeliveryNoteLine(quantity = 1.0, concept = "", unitPrice = 0.0),
+                        quantityText = "1",
+                        unitPriceText = ""
+                    )
+                )
             }
         }
     }
 
     val totalAmount = deliveryNoteLines.sumOf { it.line.total }
-    
-    // Cargar datos desde presupuesto si viene de uno
+
     LaunchedEffect(fromQuoteId) {
         if (fromQuoteId != null && deliveryNote == null) {
             val quote = quoteRepository.getQuoteById(fromQuoteId)
@@ -109,24 +111,25 @@ fun DeliveryNoteDetailScreen(
                 notes = quote.notes
                 deliveryNoteLines.clear()
                 quote.lines.forEach { qLine ->
-                    deliveryNoteLines.add(DeliveryNoteLineUIState(
-                        key = nextKey++,
-                        line = DeliveryNoteLine(
-                            quantity = qLine.quantity,
-                            concept = qLine.concept,
-                            detail = qLine.detail,
-                            sublines = qLine.sublines,
-                            unitPrice = qLine.unitPrice
-                        ),
-                        quantityText = qLine.quantity.toDisplayString(),
-                        unitPriceText = qLine.unitPrice.toDisplayString()
-                    ))
+                    deliveryNoteLines.add(
+                        DeliveryNoteLineUIState(
+                            key = nextKey++,
+                            line = DeliveryNoteLine(
+                                quantity = qLine.quantity,
+                                concept = qLine.concept,
+                                detail = qLine.detail,
+                                sublines = qLine.sublines,
+                                unitPrice = qLine.unitPrice
+                            ),
+                            quantityText = qLine.quantity.toDisplayString(),
+                            unitPriceText = qLine.unitPrice.toDisplayString()
+                        )
+                    )
                 }
             }
         }
     }
 
-    // Cargar datos desde factura si viene de una
     LaunchedEffect(fromInvoiceId) {
         if (fromInvoiceId != null && deliveryNote == null && fromQuoteId == null) {
             val inv = invoiceRepository.getInvoiceById(fromInvoiceId)
@@ -135,30 +138,30 @@ fun DeliveryNoteDetailScreen(
                 notes = inv.notes
                 deliveryNoteLines.clear()
                 inv.lines.forEach { iLine ->
-                    deliveryNoteLines.add(DeliveryNoteLineUIState(
-                        key = nextKey++,
-                        line = DeliveryNoteLine(
-                            quantity = iLine.quantity,
-                            concept = iLine.concept,
-                            detail = iLine.detail,
-                            sublines = iLine.sublines,
-                            unitPrice = iLine.unitPrice
-                        ),
-                        quantityText = iLine.quantity.toDisplayString(),
-                        unitPriceText = iLine.unitPrice.toDisplayString()
-                    ))
+                    deliveryNoteLines.add(
+                        DeliveryNoteLineUIState(
+                            key = nextKey++,
+                            line = DeliveryNoteLine(
+                                quantity = iLine.quantity,
+                                concept = iLine.concept,
+                                detail = iLine.detail,
+                                sublines = iLine.sublines,
+                                unitPrice = iLine.unitPrice
+                            ),
+                            quantityText = iLine.quantity.toDisplayString(),
+                            unitPriceText = iLine.unitPrice.toDisplayString()
+                        )
+                    )
                 }
             }
         }
     }
-    
+
     LaunchedEffect(selectedClient, deliveryNoteDate) {
         val client = selectedClient
         if (client != null && deliveryNote == null) {
-            try {
-                val year = deliveryNoteDate.toLocalDate().year
-                deliveryNoteNumber = deliveryNoteRepository.getNextDeliveryNoteNumber(client.id, year)
-            } catch (e: Exception) {
+            parseLocalDateOrNull(deliveryNoteDate)?.let { validDate ->
+                deliveryNoteNumber = deliveryNoteRepository.getNextDeliveryNoteNumber(client.id, validDate.year)
             }
         }
     }
@@ -179,54 +182,69 @@ fun DeliveryNoteDetailScreen(
 
     var showPrintMenu by remember { mutableStateOf(false) }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(if (deliveryNote == null) "Nuevo Albarán" else "Editar Albarán", fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = {
-                    IconButton(onClick = onCancel) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Cerrar")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary
-                ),
-                actions = {
-                    val client = selectedClient
-                    val canSave = client != null && deliveryNoteNumber.isNotBlank() && deliveryNoteLines.isNotEmpty()
+    val parsedDate = parseLocalDateOrNull(deliveryNoteDate)
+    val canSave = selectedClient != null &&
+        deliveryNoteNumber.isNotBlank() &&
+        deliveryNoteLines.isNotEmpty() &&
+        parsedDate != null
 
-                    IconButton(onClick = onNavigateToDashboard) {
-                        Icon(
-                            Icons.Default.Home,
-                            contentDescription = "Ir al Dashboard",
+    val saveAction: () -> Unit = {
+        val client = selectedClient
+        when {
+            client == null -> scope.launch { snackbarHostState.showSnackbar("Selecciona un cliente antes de guardar") }
+            deliveryNoteNumber.isBlank() -> scope.launch { snackbarHostState.showSnackbar("El número de albarán es obligatorio") }
+            parsedDate == null -> scope.launch { snackbarHostState.showSnackbar("Revisa el formato de la fecha (AAAA-MM-DD)") }
+            deliveryNoteLines.isEmpty() -> scope.launch { snackbarHostState.showSnackbar("Añade al menos una línea al albarán") }
+            else -> {
+                onSave(
+                    DeliveryNote(
+                        id = deliveryNote?.id ?: 0,
+                        clientId = client.id,
+                        quoteId = currentQuoteId,
+                        invoiceId = currentInvoiceId,
+                        number = deliveryNoteNumber.trim(),
+                        date = parsedDate,
+                        totalAmount = totalAmount,
+                        notes = notes,
+                        lines = deliveryNoteLines.map { it.line }
+                    )
+                )
+            }
+        }
+    }
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        topBar = {
+            ErpTopAppBar(
+                title = if (deliveryNote == null) "Nuevo Albarán" else "Editar Albarán",
+                subtitle = deliveryNoteNumber.takeIf { it.isNotBlank() },
+                onBack = onCancel,
+                backContentDescription = "Volver",
+                actions = {
+                    TooltipIconButton(
+                        tooltip = "Ir al Dashboard",
+                        onClick = onNavigateToDashboard,
+                        icon = Icons.Default.Home,
+                        tint = MaterialTheme.colorScheme.onPrimary
+                    )
+                    if (deliveryNote != null) {
+                        TooltipIconButton(
+                            tooltip = "Eliminar albarán",
+                            onClick = { showDeleteDialog = true },
+                            icon = Icons.Default.Delete,
                             tint = MaterialTheme.colorScheme.onPrimary
                         )
                     }
-
-                    if (deliveryNote != null) {
-                        IconButton(onClick = { showDeleteDialog = true }) {
-                            Icon(
-                                Icons.Default.Delete,
-                                contentDescription = "Eliminar albarán",
-                                tint = MaterialTheme.colorScheme.onPrimary
-                            )
-                        }
-                    }
-
                     Box {
-                        IconButton(
+                        TooltipIconButton(
+                            tooltip = "Opciones de impresión PDF",
                             onClick = { showPrintMenu = true },
-                            enabled = deliveryNote != null && selectedClient != null
-                        ) {
-                            Icon(
-                                Icons.Default.Print,
-                                contentDescription = "Imprimir albarán",
-                                tint = if (deliveryNote != null && selectedClient != null) MaterialTheme.colorScheme.onPrimary
-                                       else MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.4f)
-                            )
-                        }
+                            enabled = deliveryNote != null && selectedClient != null,
+                            icon = Icons.Default.Print,
+                            tint = MaterialTheme.colorScheme.onPrimary
+                        )
 
                         DropdownMenu(
                             expanded = showPrintMenu,
@@ -239,7 +257,17 @@ fun DeliveryNoteDetailScreen(
                                     val client = selectedClient
                                     if (deliveryNote != null && client != null) {
                                         val company = companyRepository.getCompany()
-                                        pdfGenerator.generateDeliveryNotePdf(company, client, deliveryNote, includeCompanyDetails = true)
+                                        val docToPrint = if (parsedDate != null) {
+                                            deliveryNote.copy(
+                                                number = deliveryNoteNumber.ifBlank { deliveryNote.number },
+                                                date = parsedDate,
+                                                totalAmount = totalAmount,
+                                                notes = notes,
+                                                lines = deliveryNoteLines.map { it.line }
+                                            )
+                                        } else deliveryNote
+                                        pdfGenerator.generateDeliveryNotePdf(company, client, docToPrint, includeCompanyDetails = true)
+                                        scope.launch { snackbarHostState.showSnackbar("PDF de albarán generado") }
                                     }
                                 },
                                 leadingIcon = {
@@ -247,13 +275,23 @@ fun DeliveryNoteDetailScreen(
                                 }
                             )
                             DropdownMenuItem(
-                                text = { Text("Sin datos de empresa") },
+                                text = { Text("Sin datos de empresa (valorado/anónimo)") },
                                 onClick = {
                                     showPrintMenu = false
                                     val client = selectedClient
                                     if (deliveryNote != null && client != null) {
                                         val company = companyRepository.getCompany()
-                                        pdfGenerator.generateDeliveryNotePdf(company, client, deliveryNote, includeCompanyDetails = false)
+                                        val docToPrint = if (parsedDate != null) {
+                                            deliveryNote.copy(
+                                                number = deliveryNoteNumber.ifBlank { deliveryNote.number },
+                                                date = parsedDate,
+                                                totalAmount = totalAmount,
+                                                notes = notes,
+                                                lines = deliveryNoteLines.map { it.line }
+                                            )
+                                        } else deliveryNote
+                                        pdfGenerator.generateDeliveryNotePdf(company, client, docToPrint, includeCompanyDetails = false)
+                                        scope.launch { snackbarHostState.showSnackbar("PDF de albarán generado") }
                                     }
                                 },
                                 leadingIcon = {
@@ -262,267 +300,212 @@ fun DeliveryNoteDetailScreen(
                             )
                         }
                     }
-
-                    IconButton(
-                        onClick = {
-                            if (client != null && deliveryNoteNumber.isNotBlank()) {
-                                try {
-                                    onSave(DeliveryNote(
-                                        id = deliveryNote?.id ?: 0,
-                                        clientId = client.id,
-                                        quoteId = currentQuoteId,
-                                        invoiceId = currentInvoiceId,
-                                        number = deliveryNoteNumber,
-                                        date = deliveryNoteDate.toLocalDate(),
-                                        totalAmount = totalAmount,
-                                        notes = notes,
-                                        lines = deliveryNoteLines.map { it.line }
-                                    ))
-                                } catch (e: Exception) {
-                                }
-                            }
-                        },
-                        enabled = canSave
-                    ) {
-                        Icon(
-                            Icons.Default.Save,
-                            contentDescription = "Guardar albarán",
-                            tint = if (canSave) MaterialTheme.colorScheme.onPrimary
-                                   else MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.4f)
-                        )
-                    }
+                    TooltipIconButton(
+                        tooltip = "Guardar albarán",
+                        onClick = saveAction,
+                        enabled = canSave,
+                        icon = Icons.Default.Save,
+                        tint = MaterialTheme.colorScheme.onPrimary
+                    )
                 }
             )
         }
     ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .padding(horizontal = 12.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            if (currentQuoteId != null) {
-                Surface(
-                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.9f),
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier.fillMaxWidth().clickable {
-                        onNavigateToQuote(currentQuoteId!!)
-                    }
-                ) {
-                    Row(
-                        modifier = Modifier.padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                "Albarán asociado a presupuesto.",
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                            associatedQuote?.let {
-                                Text(
-                                    "Presupuesto Nº ${it.number}",
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f),
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                            }
-                        }
-                        Icon(
-                            Icons.Default.OpenInNew,
-                            contentDescription = "Ver presupuesto",
-                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.size(20.dp)
+        Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+            DocumentDetailWorkspace(
+                linesTitle = "Líneas del albarán",
+                linesCount = deliveryNoteLines.size,
+                showIva = false,
+                bannerContent = {
+                    if (currentQuoteId != null) {
+                        LinkedDocumentBanner(
+                            title = "Albarán vinculado a presupuesto",
+                            subtitle = associatedQuote?.let { "Presupuesto Nº ${it.number} (pulsa para abrir)" }
+                                ?: "Pulsa para ver el presupuesto de origen",
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            icon = Icons.Default.Description,
+                            onClick = { onNavigateToQuote(currentQuoteId!!) }
                         )
                     }
-                }
-            }
 
-            if (currentInvoiceId != null) {
-                Surface(
-                    color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.9f),
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier.fillMaxWidth().clickable {
-                        onNavigateToInvoice(currentInvoiceId!!)
-                    }
-                ) {
-                    Row(
-                        modifier = Modifier.padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                "Albarán asociado a factura.",
-                                color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                            associatedInvoice?.let {
-                                Text(
-                                    "Factura Nº ${it.number}",
-                                    color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.8f),
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                            }
-                        }
-                        Icon(
-                            Icons.Default.OpenInNew,
-                            contentDescription = "Ver factura",
-                            tint = MaterialTheme.colorScheme.onTertiaryContainer,
-                            modifier = Modifier.size(20.dp)
+                    if (currentInvoiceId != null) {
+                        LinkedDocumentBanner(
+                            title = "Albarán vinculado a factura",
+                            subtitle = associatedInvoice?.let { "Factura Nº ${it.number} (pulsa para abrir)" }
+                                ?: "Pulsa para ver la factura asociada",
+                            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                            icon = Icons.AutoMirrored.Filled.ReceiptLong,
+                            onClick = { onNavigateToInvoice(currentInvoiceId!!) }
                         )
                     }
-                }
-            }
-
-            ClientSelector(
-                clients = clients,
-                selectedClient = selectedClient,
-                onClientSelected = { selectedClient = it },
-                onCreateClient = onCreateClient,
-                enabled = deliveryNote == null
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                OutlinedTextField(
-                    value = deliveryNoteNumber,
-                    onValueChange = { deliveryNoteNumber = it },
-                    readOnly = false,
-                    label = { Text("Nº Albarán", fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    modifier = Modifier.weight(1f),
-                    leadingIcon = { Icon(Icons.Default.Numbers, contentDescription = null) },
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
-                    ),
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                    keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Right) })
-                )
-
-                OutlinedTextField(
-                    value = deliveryNoteDate,
-                    onValueChange = { deliveryNoteDate = it },
-                    label = { Text("Fecha") },
-                    modifier = Modifier.weight(1.5f),
-                    leadingIcon = { Icon(Icons.Default.CalendarToday, contentDescription = null) },
-                    placeholder = { Text("YYYY-MM-DD") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                    keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Right) })
-                )
-            }
-
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-            
-            Column(
-                modifier = Modifier.weight(1f)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Líneas de albarán", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                }
-
-                val scrollState = rememberScrollState()
-                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .verticalScroll(scrollState)
-                            .padding(end = 12.dp)
-                            .padding(bottom = 60.dp)
+                },
+                metadataContent = {
+                    SectionCard(
+                        title = "Datos del albarán",
+                        icon = Icons.Default.LocalShipping,
+                        contentPadding = PaddingValues(14.dp)
                     ) {
-                        deliveryNoteLines.forEachIndexed { index, state ->
-                            key(state.key) {
-                                DeliveryNoteLineRow(
-                                    line = state.line,
-                                    quantityText = state.quantityText,
-                                    unitPriceText = state.unitPriceText,
-                                    onLineChange = { updatedLine, newQuantityText, newUnitPriceText -> 
-                                        deliveryNoteLines[index] = DeliveryNoteLineUIState(state.key, updatedLine, newQuantityText, newUnitPriceText)
-                                    },
-                                    onDelete = {
-                                        deliveryNoteLines.removeAt(index)
-                                    }
-                                )
-                            }
-                        }
-                        
-                        OutlinedButton(
-                            onClick = { 
-                                deliveryNoteLines.add(
-                                    DeliveryNoteLineUIState(
-                                        key = nextKey++, 
-                                        line = DeliveryNoteLine(quantity = 1.0, concept = "", unitPrice = 0.0), 
-                                        quantityText = "1", 
-                                        unitPriceText = ""
+                        ClientSelector(
+                            clients = clients,
+                            selectedClient = selectedClient,
+                            onClientSelected = { selectedClient = it },
+                            onCreateClient = onCreateClient,
+                            enabled = deliveryNote == null
+                        )
+
+                        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                            val isCompact = maxWidth < 460.dp
+                            if (isCompact) {
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    OutlinedTextField(
+                                        value = deliveryNoteNumber,
+                                        onValueChange = { deliveryNoteNumber = it },
+                                        label = { Text("Nº Albarán *") },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        leadingIcon = { Icon(Icons.Default.Tag, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                        singleLine = true,
+                                        shape = MaterialTheme.shapes.small,
+                                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                                        keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) })
                                     )
-                                )
-                            },
-                            modifier = Modifier.padding(top = 16.dp, bottom = 16.dp).fillMaxWidth(),
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            Icon(Icons.Default.Add, contentDescription = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text("Añadir línea principal")
+                                    DatePickerField(
+                                        value = deliveryNoteDate,
+                                        onValueChange = { deliveryNoteDate = it },
+                                        label = "Fecha *",
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                            } else {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                                ) {
+                                    OutlinedTextField(
+                                        value = deliveryNoteNumber,
+                                        onValueChange = { deliveryNoteNumber = it },
+                                        label = { Text("Nº Albarán *") },
+                                        modifier = Modifier.weight(1f),
+                                        leadingIcon = { Icon(Icons.Default.Tag, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                        singleLine = true,
+                                        shape = MaterialTheme.shapes.small,
+                                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                                        keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Right) })
+                                    )
+                                    DatePickerField(
+                                        value = deliveryNoteDate,
+                                        onValueChange = { deliveryNoteDate = it },
+                                        label = "Fecha *",
+                                        modifier = Modifier.weight(1.2f)
+                                    )
+                                }
+                            }
                         }
-
+                    }
+                },
+                linesContent = {
+                    deliveryNoteLines.forEachIndexed { index, state ->
+                        key(state.key) {
+                            DocumentLineCard(
+                                index = index,
+                                concept = state.line.concept,
+                                sublines = state.line.sublines,
+                                quantityText = state.quantityText,
+                                unitPriceText = state.unitPriceText,
+                                lineSubtotal = state.line.total,
+                                showIva = false,
+                                readOnly = false,
+                                onConceptChange = { newConcept ->
+                                    deliveryNoteLines[index] = state.copy(line = state.line.copy(concept = newConcept))
+                                },
+                                onSublinesChange = { newSublines ->
+                                    deliveryNoteLines[index] = state.copy(line = state.line.copy(sublines = newSublines))
+                                },
+                                onQuantityChange = { newQtyText ->
+                                    val parsed = newQtyText.replace(",", ".").toDoubleOrNull() ?: 0.0
+                                    deliveryNoteLines[index] = state.copy(
+                                        line = state.line.copy(quantity = parsed),
+                                        quantityText = newQtyText
+                                    )
+                                },
+                                onUnitPriceChange = { newPriceText ->
+                                    val parsed = newPriceText.replace(",", ".").toDoubleOrNull() ?: 0.0
+                                    deliveryNoteLines[index] = state.copy(
+                                        line = state.line.copy(unitPrice = parsed),
+                                        unitPriceText = newPriceText
+                                    )
+                                },
+                                onDelete = {
+                                    deliveryNoteLines.removeAt(index)
+                                }
+                            )
+                        }
+                    }
+                },
+                addLineButton = {
+                    FilledTonalButton(
+                        onClick = {
+                            deliveryNoteLines.add(
+                                DeliveryNoteLineUIState(
+                                    key = nextKey++,
+                                    line = DeliveryNoteLine(quantity = 1.0, concept = "", unitPrice = 0.0),
+                                    quantityText = "1",
+                                    unitPriceText = ""
+                                )
+                            )
+                        },
+                        shape = MaterialTheme.shapes.small
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Añadir línea")
+                    }
+                },
+                notesContent = {
+                    SectionCard(
+                        title = "Observaciones de entrega",
+                        icon = Icons.AutoMirrored.Filled.Notes,
+                        contentPadding = PaddingValues(14.dp)
+                    ) {
                         OutlinedTextField(
                             value = notes,
                             onValueChange = { notes = it },
                             label = { Text("Observaciones") },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 100.dp, max = 200.dp).padding(bottom = 16.dp),
-                            placeholder = { Text("Añade cualquier observación o condición de entrega en el albarán...") },
-                            maxLines = 10
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 84.dp),
+                            placeholder = { Text("Instrucciones de entrega, bultos o destinatario...") },
+                            maxLines = 6,
+                            shape = MaterialTheme.shapes.small
                         )
                     }
-                    
-                    VerticalScrollbar(
-                        scrollState = scrollState,
-                        modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight()
+                },
+                totalsContent = {
+                    DocumentTotalsFooter(
+                        subtotalAmount = totalAmount,
+                        totalAmount = totalAmount,
+                        totalLabel = "TOTAL ALBARÁN",
+                        showTaxDetails = false
                     )
+                },
+                primarySaveButton = {
+                    Button(
+                        onClick = saveAction,
+                        enabled = canSave,
+                        modifier = Modifier.fillMaxWidth().height(46.dp),
+                        shape = MaterialTheme.shapes.medium
+                    ) {
+                        Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(if (deliveryNote == null) "Guardar Albarán" else "Guardar Cambios")
+                    }
                 }
-            }
-
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                tonalElevation = 2.dp,
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-            ) {
-                Row(
-                    modifier = Modifier.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        "TOTAL ALBARÁN",
-                        modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        formatCurrency(totalAmount),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-            }
+            )
         }
 
         if (showDeleteDialog && deliveryNote != null) {
             AlertDialog(
                 onDismissRequest = { showDeleteDialog = false },
+                icon = { Icon(Icons.Default.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
                 title = { Text("Eliminar Albarán") },
                 text = { Text("¿Estás seguro de que quieres eliminar el albarán ${deliveryNote.number}? Esta acción no se puede deshacer.") },
                 confirmButton = {
@@ -546,202 +529,9 @@ fun DeliveryNoteDetailScreen(
     }
 }
 
-@Composable
-fun DeliveryNoteLineRow(
-    line: DeliveryNoteLine,
-    quantityText: String,
-    unitPriceText: String,
-    onLineChange: (DeliveryNoteLine, String, String) -> Unit,
-    onDelete: () -> Unit
-) {
-    val localFocusManager = LocalFocusManager.current
-
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        shape = RoundedCornerShape(10.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                CompactTextField(
-                    value = line.concept,
-                    onValueChange = { onLineChange(line.copy(concept = it), quantityText, unitPriceText) },
-                    modifier = Modifier.weight(1f),
-                    fontSize = 13.sp,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                    keyboardActions = KeyboardActions(onNext = { localFocusManager.moveFocus(FocusDirection.Next) })
-                )
-                IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Default.Close, contentDescription = "Eliminar", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(16.dp))
-                }
-            }
-
-            if (line.sublines.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    line.sublines.forEachIndexed { sIndex, subline ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Default.SubdirectoryArrowRight, contentDescription = null,
-                                modifier = Modifier.size(14.dp).alpha(0.5f))
-                            Spacer(Modifier.width(4.dp))
-                            CompactTextField(
-                                value = subline,
-                                onValueChange = { newValue ->
-                                    val newSublines = line.sublines.toMutableList()
-                                    newSublines[sIndex] = newValue
-                                    onLineChange(line.copy(sublines = newSublines), quantityText, unitPriceText)
-                                },
-                                modifier = Modifier.weight(1f),
-                                fontSize = 12.sp
-                            )
-                            IconButton(onClick = {
-                                val newSublines = line.sublines.toMutableList()
-                                newSublines.removeAt(sIndex)
-                                onLineChange(line.copy(sublines = newSublines), quantityText, unitPriceText)
-                            }, modifier = Modifier.size(24.dp)) {
-                                Icon(Icons.Default.RemoveCircleOutline, contentDescription = "Eliminar sublínea",
-                                    modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.error.copy(alpha = 0.7f))
-                            }
-                        }
-                    }
-                }
-            }
-
-            TextButton(
-                onClick = {
-                    val newSublines = line.sublines.toMutableList()
-                    newSublines.add("")
-                    onLineChange(line.copy(sublines = newSublines), quantityText, unitPriceText)
-                },
-                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
-                modifier = Modifier.height(28.dp)
-            ) {
-                Icon(Icons.Default.AddCircleOutline, contentDescription = null, modifier = Modifier.size(14.dp))
-                Spacer(Modifier.width(4.dp))
-                Text("Añadir detalle/sublínea", fontSize = 11.sp)
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Cant.", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    CompactTextField(
-                        value = quantityText,
-                        onValueChange = { 
-                            val parsed = it.replace(",", ".").toDoubleOrNull() ?: 0.0
-                            onLineChange(line.copy(quantity = parsed), it, unitPriceText) 
-                        },
-                        modifier = Modifier.fillMaxWidth().height(36.dp),
-                        textAlign = TextAlign.Center,
-                        fontSize = 12.sp,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
-                        keyboardActions = KeyboardActions(onNext = { localFocusManager.moveFocus(FocusDirection.Next) })
-                    )
-                }
-
-                Column(modifier = Modifier.weight(1.2f)) {
-                    Text("Precio/u", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    CompactTextField(
-                        value = unitPriceText,
-                        onValueChange = { 
-                            val parsed = it.replace(",", ".").toDoubleOrNull() ?: 0.0
-                            onLineChange(line.copy(unitPrice = parsed), quantityText, it) 
-                        },
-                        modifier = Modifier.fillMaxWidth().height(36.dp),
-                        textAlign = TextAlign.End,
-                        fontSize = 12.sp,
-                        suffix = "€",
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
-                        keyboardActions = KeyboardActions(onNext = { localFocusManager.moveFocus(FocusDirection.Next) })
-                    )
-                }
-
-                Column(
-                    modifier = Modifier.weight(1.2f),
-                    horizontalAlignment = Alignment.End
-                ) {
-                    Text("Total", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(
-                        text = formatCurrency(line.total),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-            }
-        } 
-    } 
-}
-
-private fun formatCurrency(amount: Double): String {
-    val integerPart = amount.toLong()
-    val decimalPart = ((amount - integerPart) * 100).toLong().coerceIn(0, 99)
-    return "$integerPart,${decimalPart.toString().padStart(2, '0')} €"
-}
-
-private fun Double.toDisplayString(): String {
-    return if (this % 1.0 == 0.0) this.toLong().toString() else this.toString()
-}
-
 data class DeliveryNoteLineUIState(
     val key: Long,
     val line: DeliveryNoteLine,
     val quantityText: String,
     val unitPriceText: String
 )
-
-@Composable
-fun CompactTextField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    modifier: Modifier = Modifier,
-    textAlign: TextAlign = TextAlign.Start,
-    readOnly: Boolean = false,
-    fontSize: TextUnit = 11.sp,
-    suffix: String? = null,
-    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
-    keyboardActions: KeyboardActions = KeyboardActions.Default
-) {
-    BasicTextField(
-        value = value,
-        onValueChange = onValueChange,
-        modifier = modifier
-            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(4.dp))
-            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f), RoundedCornerShape(4.dp))
-            .padding(horizontal = 4.dp, vertical = 8.dp),
-        textStyle = TextStyle(
-            fontSize = fontSize,
-            textAlign = textAlign,
-            color = MaterialTheme.colorScheme.onSurface
-        ),
-        singleLine = true,
-        readOnly = readOnly,
-        keyboardOptions = keyboardOptions,
-        keyboardActions = keyboardActions,
-        decorationBox = { innerTextField ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(modifier = Modifier.weight(1f)) {
-                    innerTextField()
-                }
-                if (suffix != null) {
-                    Text(suffix, fontSize = fontSize * 0.9, modifier = Modifier.padding(start = 1.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
-                }
-            }
-        }
-    )
-}

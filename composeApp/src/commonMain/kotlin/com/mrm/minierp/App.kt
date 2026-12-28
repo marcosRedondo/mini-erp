@@ -1,43 +1,39 @@
 package com.mrm.minierp
 
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.*
-import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.painterResource
 import androidx.compose.runtime.*
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import com.mrm.minierp.features.dashboard.DashboardScreen
-import com.mrm.minierp.features.clients.ClientsScreen
+import com.mrm.minierp.database.*
 import com.mrm.minierp.features.clients.ClientDetailScreen
-import com.mrm.minierp.features.settings.SettingsScreen
-import com.mrm.minierp.features.quotes.QuotesScreen
-import com.mrm.minierp.features.quotes.QuoteDetailScreen
-import com.mrm.minierp.database.MiniErpDatabase
-import com.mrm.minierp.database.DatabaseDriverFactory
-import com.mrm.minierp.database.ClientRepository
-import com.mrm.minierp.database.QuoteRepository
-import com.mrm.minierp.database.InvoiceRepository
-import com.mrm.minierp.database.DeliveryNoteRepository
-import com.mrm.minierp.database.SettingsManager
-import com.mrm.minierp.database.CompanyRepository
-import com.mrm.minierp.features.invoices.InvoicesScreen
-import com.mrm.minierp.features.invoices.InvoiceDetailScreen
-import com.mrm.minierp.features.deliverynotes.DeliveryNotesScreen
+import com.mrm.minierp.features.clients.ClientsScreen
+import com.mrm.minierp.features.dashboard.DashboardScreen
 import com.mrm.minierp.features.deliverynotes.DeliveryNoteDetailScreen
+import com.mrm.minierp.features.deliverynotes.DeliveryNotesScreen
+import com.mrm.minierp.features.invoices.InvoiceDetailScreen
+import com.mrm.minierp.features.invoices.InvoicesScreen
+import com.mrm.minierp.features.quotes.QuoteDetailScreen
+import com.mrm.minierp.features.quotes.QuotesScreen
+import com.mrm.minierp.features.settings.SettingsScreen
+import com.mrm.minierp.ui.theme.MiniErpTheme
+import kotlinx.coroutines.launch
 
 @Composable
 fun App() {
-    MaterialTheme {
+    MiniErpTheme {
         val navController = rememberNavController()
         var showUpdateDialog by remember { mutableStateOf(false) }
         var latestVersion by remember { mutableStateOf<String?>(null) }
         var forceRefresh by remember { mutableStateOf(0) }
-        
-        // Estado para la ruta de almacenamiento (para reactividad)
+
         var currentStoragePath by remember { mutableStateOf(SettingsManager.storagePath) }
-        
-        // Inicializar persistencia
+
         val database by remember(currentStoragePath) {
             derivedStateOf {
                 val driver = DatabaseDriverFactory().createDriver(currentStoragePath)
@@ -50,7 +46,6 @@ fun App() {
         val deliveryNoteRepository = remember(database) { DeliveryNoteRepository(database) }
         val companyRepository = remember(database) { CompanyRepository(database) }
 
-        // Comprobar actualización al iniciar
         LaunchedEffect(Unit) {
             latestVersion = UpdateManager.getLatestVersion()
             if (latestVersion != null && UpdateManager.isNewerVersion(UpdateManager.APP_VERSION, latestVersion!!)) {
@@ -61,23 +56,37 @@ fun App() {
         val scope = rememberCoroutineScope()
         val startDest = if (currentStoragePath == null) "settings" else "dashboard"
 
-        val onNavigateToDashboard = { 
-            navController.navigate("dashboard") { 
-                popUpTo("dashboard") { inclusive = true } 
-            } 
+        val onNavigateToDashboard = {
+            navController.navigate("dashboard") {
+                popUpTo("dashboard") { inclusive = true }
+            }
         }
 
         NavHost(
             navController = navController,
-            startDestination = startDest
+            startDestination = startDest,
+            enterTransition = { fadeIn(animationSpec = tween(180)) },
+            exitTransition = { fadeOut(animationSpec = tween(180)) }
         ) {
             composable("dashboard") {
                 DashboardScreen(
+                    companyRepository = companyRepository,
+                    clientRepository = clientRepository,
+                    quoteRepository = quoteRepository,
+                    invoiceRepository = invoiceRepository,
+                    deliveryNoteRepository = deliveryNoteRepository,
                     onNavigateToClients = { navController.navigate("clients") },
                     onNavigateToQuotes = { navController.navigate("quotes") },
                     onNavigateToInvoices = { navController.navigate("invoices") },
                     onNavigateToDeliveryNotes = { navController.navigate("delivery_notes") },
-                    onNavigateToSettings = { navController.navigate("settings") }
+                    onNavigateToSettings = { navController.navigate("settings") },
+                    onNewClient = { navController.navigate("clients/new") },
+                    onNewQuote = { navController.navigate("quotes/new") },
+                    onNewInvoice = { navController.navigate("invoices/new") },
+                    onNewDeliveryNote = { navController.navigate("delivery_notes/new") },
+                    onEditQuote = { id -> navController.navigate("quotes/$id") },
+                    onEditInvoice = { id -> navController.navigate("invoices/$id") },
+                    onEditDeliveryNote = { id -> navController.navigate("delivery_notes/$id") }
                 )
             }
             composable("delivery_notes") {
@@ -209,8 +218,8 @@ fun App() {
                         }
                     },
                     onCreateClient = { navController.navigate("clients/new") },
-                    onGenerateInvoice = { quoteId -> navController.navigate("invoices/new/$quoteId") },
-                    onGenerateDeliveryNote = { quoteId -> navController.navigate("delivery_notes/new/$quoteId") },
+                    onGenerateInvoice = { id -> navController.navigate("invoices/new/$id") },
+                    onGenerateDeliveryNote = { id -> navController.navigate("delivery_notes/new/$id") },
                     invoiceRepository = invoiceRepository,
                     onNavigateToInvoice = { id -> navController.navigate("invoices/$id") },
                     onNavigateToDashboard = onNavigateToDashboard
@@ -321,11 +330,11 @@ fun App() {
                 val idStr = backStackEntry.arguments?.getString("id")
                 if (idStr == "new") {
                     ClientDetailScreen(
-                        onSave = { client -> 
+                        onSave = { client ->
                             scope.launch {
                                 clientRepository.saveClient(client)
                                 forceRefresh++
-                                navController.popBackStack() 
+                                navController.popBackStack()
                             }
                         },
                         onCancel = { navController.popBackStack() },
@@ -338,10 +347,10 @@ fun App() {
                         if (client != null) {
                             ClientDetailScreen(
                                 client = client,
-                                onSave = { updatedClient -> 
+                                onSave = { updatedClient ->
                                     clientRepository.updateClient(updatedClient)
                                     forceRefresh++
-                                    navController.popBackStack() 
+                                    navController.popBackStack()
                                 },
                                 onCancel = { navController.popBackStack() },
                                 onDelete = { clientToDelete ->
@@ -352,8 +361,6 @@ fun App() {
                                 onNavigateToDashboard = onNavigateToDashboard
                             )
                         } else {
-                            // Si por algún motivo no se encontró el cliente, no hacer un popBackStack
-                            // directamente en el bloque de composición, se usa un LaunchedEffect.
                             LaunchedEffect(Unit) {
                                 navController.popBackStack()
                             }
@@ -366,8 +373,15 @@ fun App() {
         if (showUpdateDialog) {
             AlertDialog(
                 onDismissRequest = { showUpdateDialog = false },
+                icon = {
+                    Icon(
+                        imageVector = Icons.Default.SystemUpdate,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                },
                 title = { Text("Actualización disponible") },
-                text = { Text("Hay una nueva versión disponible (v$latestVersion). ¿Quieres descargarla?") },
+                text = { Text("Hay una nueva versión disponible (v$latestVersion). ¿Quieres descargarla ahora?") },
                 confirmButton = {
                     Button(onClick = {
                         openUrl(UpdateManager.DOWNLOAD_URL)

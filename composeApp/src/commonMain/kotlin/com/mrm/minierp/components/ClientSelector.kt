@@ -1,17 +1,19 @@
 package com.mrm.minierp.components
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mrm.minierp.models.Client
+import com.mrm.minierp.ui.theme.ErpColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -25,17 +27,10 @@ fun ClientSelector(
     var expanded by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            "Cliente",
-            style = MaterialTheme.typography.labelMedium,
-            color = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-            fontWeight = FontWeight.Bold
-        )
-        Spacer(Modifier.height(4.dp))
-        
         Row(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             ExposedDropdownMenuBox(
                 expanded = if (enabled) expanded else false,
@@ -43,14 +38,29 @@ fun ClientSelector(
                 modifier = Modifier.weight(1f)
             ) {
                 OutlinedTextField(
-                    value = selectedClient?.name ?: "Seleccionar cliente...",
+                    value = selectedClient?.name ?: "",
                     onValueChange = {},
                     readOnly = true,
+                    label = { Text("Cliente *") },
+                    placeholder = { Text("Seleccionar cliente...") },
+                    supportingText = if (selectedClient != null && selectedClient.taxId.isNotBlank()) {
+                        { Text("CIF/NIF: ${selectedClient.taxId}") }
+                    } else null,
                     modifier = Modifier.menuAnchor().fillMaxWidth(),
-                    leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
-                    trailingIcon = { if (enabled) ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = if (selectedClient?.isVip == true) Icons.Default.Star else Icons.Default.Person,
+                            contentDescription = null,
+                            tint = if (selectedClient?.isVip == true) ErpColors.VipGold else LocalContentColor.current
+                        )
+                    },
+                    trailingIcon = {
+                        if (enabled) ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
+                    },
                     colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                    enabled = enabled
+                    shape = MaterialTheme.shapes.small,
+                    enabled = enabled,
+                    singleLine = true
                 )
 
                 ExposedDropdownMenu(
@@ -59,18 +69,47 @@ fun ClientSelector(
                 ) {
                     if (clients.isEmpty()) {
                         DropdownMenuItem(
-                            text = { Text("No hay clientes") },
+                            text = { Text("No hay clientes registrados") },
                             onClick = { expanded = false },
                             enabled = false
                         )
                     } else {
                         clients.forEach { client ->
                             DropdownMenuItem(
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = if (client.isVip) Icons.Default.Star else Icons.Default.Person,
+                                        contentDescription = null,
+                                        tint = if (client.isVip) ErpColors.VipGold else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
                                 text = {
                                     Column {
-                                        Text(client.name, fontWeight = FontWeight.Bold)
-                                        if (client.taxId.isNotBlank()) {
-                                            Text(client.taxId, style = MaterialTheme.typography.labelSmall)
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Text(
+                                                client.name,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            if (client.isVip) {
+                                                VipBadge()
+                                            }
+                                        }
+                                        val details = listOfNotNull(
+                                            client.taxId.takeIf { it.isNotBlank() },
+                                            client.phone.takeIf { it.isNotBlank() }
+                                        ).joinToString(" · ")
+                                        if (details.isNotBlank()) {
+                                            Text(
+                                                details,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
                                         }
                                     }
                                 },
@@ -84,17 +123,20 @@ fun ClientSelector(
                 }
             }
 
-            Spacer(Modifier.width(8.dp))
-
-            IconButton(
-                onClick = onCreateClient,
-                enabled = enabled,
-                colors = IconButtonDefaults.iconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-            ) {
-                Icon(Icons.Default.Add, contentDescription = "Crear nuevo cliente")
+            if (enabled) {
+                TooltipBox(
+                    positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                    tooltip = { PlainTooltip { Text("Crear nuevo cliente") } },
+                    state = rememberTooltipState()
+                ) {
+                    FilledTonalIconButton(
+                        onClick = onCreateClient,
+                        modifier = Modifier.size(48.dp),
+                        shape = MaterialTheme.shapes.small
+                    ) {
+                        Icon(Icons.Default.PersonAdd, contentDescription = "Crear nuevo cliente")
+                    }
+                }
             }
         }
     }
