@@ -1,5 +1,6 @@
 package com.mrm.minierp.features.deliverynotes
 
+import com.mrm.minierp.components.BrandTitle
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -182,7 +183,7 @@ fun DeliveryNoteDetailScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (deliveryNote == null) "Nuevo Albarán" else "Editar Albarán", fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = { BrandTitle { Text(if (deliveryNote == null) "Nuevo Albarán" else "Editar Albarán", fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
                 navigationIcon = {
                     IconButton(onClick = onCancel) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "Cerrar")

@@ -1,5 +1,12 @@
 package com.mrm.minierp.features.dashboard
 
+import com.mrm.minierp.components.BrandTitle
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import minierp.composeapp.generated.resources.Res
+import minierp.composeapp.generated.resources.mini_erp_logo
+import org.jetbrains.compose.resources.painterResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -26,7 +33,7 @@ fun DashboardScreen(
         topBar = {
             @OptIn(ExperimentalMaterial3Api::class)
             TopAppBar(
-                title = { Text("MiniERP - Dashboard", fontWeight = FontWeight.Bold) },
+                title = { BrandTitle { Text("mini Erp - Dashboard", fontWeight = FontWeight.Bold) } },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     titleContentColor = MaterialTheme.colorScheme.onPrimary
@@ -39,6 +46,13 @@ fun DashboardScreen(
                 modifier = Modifier.fillMaxSize().padding(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                Image(
+                    painter = painterResource(Res.drawable.mini_erp_logo),
+                    contentDescription = "mini Erp",
+                    modifier = Modifier.size(width = 150.dp, height = 100.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                )
+                Spacer(Modifier.height(12.dp))
                 Text(
                     "Bienvenido de nuevo",
                     style = MaterialTheme.typography.headlineMedium,

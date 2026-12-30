@@ -1,5 +1,6 @@
 package com.mrm.minierp.features.clients
 
+import com.mrm.minierp.components.BrandTitle
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -29,7 +30,7 @@ fun ClientsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Clientes", fontWeight = FontWeight.Bold) },
+                title = { BrandTitle { Text("Clientes", fontWeight = FontWeight.Bold) } },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "Volver")

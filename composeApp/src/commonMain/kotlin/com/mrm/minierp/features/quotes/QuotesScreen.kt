@@ -1,5 +1,6 @@
 package com.mrm.minierp.features.quotes
 
+import com.mrm.minierp.components.BrandTitle
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -103,7 +104,7 @@ fun QuotesScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Presupuestos", fontWeight = FontWeight.Bold) },
+                title = { BrandTitle { Text("Presupuestos", fontWeight = FontWeight.Bold) } },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "Volver")
