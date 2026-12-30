@@ -199,14 +199,14 @@ fun InvoiceDetailScreen(
                         tooltip = "Ir al Dashboard",
                         onClick = onNavigateToDashboard,
                         icon = Icons.Default.Home,
-                        tint = MaterialTheme.colorScheme.onPrimary
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     if (invoice != null) {
                         TooltipIconButton(
                             tooltip = "Eliminar factura",
                             onClick = { showDeleteDialog = true },
                             icon = Icons.Default.Delete,
-                            tint = MaterialTheme.colorScheme.onPrimary
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     TooltipIconButton(
@@ -230,14 +230,14 @@ fun InvoiceDetailScreen(
                         },
                         enabled = invoice != null && selectedClient != null,
                         icon = Icons.Default.Print,
-                        tint = MaterialTheme.colorScheme.onPrimary
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     TooltipIconButton(
                         tooltip = "Guardar factura",
                         onClick = saveAction,
                         enabled = canSave,
                         icon = Icons.Default.Save,
-                        tint = MaterialTheme.colorScheme.onPrimary
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             )

@@ -227,14 +227,14 @@ fun DeliveryNoteDetailScreen(
                         tooltip = "Ir al Dashboard",
                         onClick = onNavigateToDashboard,
                         icon = Icons.Default.Home,
-                        tint = MaterialTheme.colorScheme.onPrimary
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     if (deliveryNote != null) {
                         TooltipIconButton(
                             tooltip = "Eliminar albarán",
                             onClick = { showDeleteDialog = true },
                             icon = Icons.Default.Delete,
-                            tint = MaterialTheme.colorScheme.onPrimary
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     Box {
@@ -243,7 +243,7 @@ fun DeliveryNoteDetailScreen(
                             onClick = { showPrintMenu = true },
                             enabled = deliveryNote != null && selectedClient != null,
                             icon = Icons.Default.Print,
-                            tint = MaterialTheme.colorScheme.onPrimary
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
 
                         DropdownMenu(
@@ -305,7 +305,7 @@ fun DeliveryNoteDetailScreen(
                         onClick = saveAction,
                         enabled = canSave,
                         icon = Icons.Default.Save,
-                        tint = MaterialTheme.colorScheme.onPrimary
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             )

@@ -187,14 +187,14 @@ fun QuoteDetailScreen(
                         tooltip = "Ir al Dashboard",
                         onClick = onNavigateToDashboard,
                         icon = Icons.Default.Home,
-                        tint = MaterialTheme.colorScheme.onPrimary
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     if (quote != null && !isLocked) {
                         TooltipIconButton(
                             tooltip = "Eliminar presupuesto",
                             onClick = { showDeleteDialog = true },
                             icon = Icons.Default.Delete,
-                            tint = MaterialTheme.colorScheme.onPrimary
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     TooltipIconButton(
@@ -219,7 +219,7 @@ fun QuoteDetailScreen(
                         },
                         enabled = quote != null && selectedClient != null,
                         icon = Icons.Default.Print,
-                        tint = MaterialTheme.colorScheme.onPrimary
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     if (!isLocked) {
                         TooltipIconButton(
@@ -227,7 +227,7 @@ fun QuoteDetailScreen(
                             onClick = saveAction,
                             enabled = canSave,
                             icon = Icons.Default.Save,
-                            tint = MaterialTheme.colorScheme.onPrimary
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }

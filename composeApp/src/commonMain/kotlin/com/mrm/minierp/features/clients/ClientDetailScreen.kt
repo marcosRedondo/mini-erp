@@ -64,14 +64,14 @@ fun ClientDetailScreen(
                         tooltip = "Ir al Dashboard",
                         onClick = onNavigateToDashboard,
                         icon = Icons.Default.Home,
-                        tint = MaterialTheme.colorScheme.onPrimary
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     if (client != null) {
                         TooltipIconButton(
                             tooltip = "Eliminar cliente",
                             onClick = { showDeleteDialog = true },
                             icon = Icons.Default.Delete,
-                            tint = MaterialTheme.colorScheme.onPrimary
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     TooltipIconButton(
@@ -79,7 +79,7 @@ fun ClientDetailScreen(
                         onClick = saveAction,
                         enabled = isFormValid,
                         icon = Icons.Default.Save,
-                        tint = MaterialTheme.colorScheme.onPrimary
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             )

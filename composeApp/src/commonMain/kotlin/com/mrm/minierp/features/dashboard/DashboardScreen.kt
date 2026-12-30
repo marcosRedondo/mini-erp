@@ -135,7 +135,7 @@ fun DashboardScreen(
                         tooltip = "Configuración",
                         onClick = onNavigateToSettings,
                         icon = Icons.Default.Settings,
-                        tint = MaterialTheme.colorScheme.onPrimary
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             )
@@ -446,8 +446,8 @@ private fun CompanyWelcomeCard(
             Surface(
                 modifier = Modifier.size(56.dp),
                 shape = RoundedCornerShape(14.dp),
-                color = if (logoBitmap != null) MaterialTheme.colorScheme.primaryContainer else Color.White,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.15f))
+                color = Color.White,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
             ) {
                 if (logoBitmap != null) {
                     Image(
