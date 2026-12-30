@@ -1,5 +1,6 @@
 package com.mrm.minierp.features.invoices
 
+import com.mrm.minierp.components.BrandTitle
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -149,7 +150,7 @@ fun InvoiceDetailScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (invoice == null) "Nueva Factura" else "Editar Factura", fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = { BrandTitle { Text(if (invoice == null) "Nueva Factura" else "Editar Factura", fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
                 navigationIcon = {
                     IconButton(onClick = onCancel) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "Cerrar")

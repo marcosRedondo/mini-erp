@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#202630"/>
+  <!-- Abstract joined timber / document mark -->
+  <path d="M112 132h132c15 0 27 12 27 27v194c0 15-12 27-27 27H139c-15 0-27-12-27-27V132Z" fill="#D88945"/>
+  <path d="M112 132h132c15 0 27 12 27 27v48H112v-75Z" fill="#E6A15F"/>
+  <path d="M112 207h159v47H112z" fill="#C77837"/>
+  <path d="M269 132h103c16 0 28 12 28 28v192c0 16-12 28-28 28H269c-15 0-27-12-27-27V159c0-15 12-27 27-27Z" fill="#F4F1EA"/>
+  <path d="M344 132v49c0 11 9 20 20 20h36" fill="none" stroke="#202630" stroke-width="15" stroke-linejoin="round"/>
+  <path d="M291 250h75M291 291h75M291 332h49" stroke="#D88945" stroke-width="17" stroke-linecap="round"/>
+  <path d="M139 286h70" stroke="#202630" stroke-width="17" stroke-linecap="round" opacity=".8"/>
+</svg>

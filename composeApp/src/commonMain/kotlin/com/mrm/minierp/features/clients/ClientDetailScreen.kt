@@ -1,5 +1,6 @@
 package com.mrm.minierp.features.clients
 
+import com.mrm.minierp.components.BrandTitle
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -40,7 +41,7 @@ fun ClientDetailScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (client == null) "Nuevo Cliente" else "Editar Cliente", fontWeight = FontWeight.Bold) },
+                title = { BrandTitle { Text(if (client == null) "Nuevo Cliente" else "Editar Cliente", fontWeight = FontWeight.Bold) } },
                 navigationIcon = {
                     IconButton(onClick = onCancel) {
                         Icon(Icons.Default.Close, contentDescription = "Cancelar")

@@ -111,7 +111,7 @@ compose.desktop {
             packageName = "MiniErp"
             packageVersion = libs.versions.app.version.get()
             windows {
-                iconFile.set(project.file("src/jvmMain/resources/logo.png"))
+                iconFile.set(project.file("src/jvmMain/resources/mini-erp.ico"))
             }
         }
     }
@@ -148,7 +148,7 @@ val generateBuildInfo by tasks.creating {
 }
 
 // Asegurar que la tarea se ejecute antes de la compilación
-tasks.matching { it.name.contains("compileKotlin") }.configureEach {
+tasks.matching { it.name.startsWith("compile") && it.name.contains("Kotlin") }.configureEach {
     dependsOn(generateBuildInfo)
 }
 
