@@ -31,8 +31,11 @@ import com.mrm.minierp.ui.theme.ErpColors
 import com.mrm.minierp.utils.formatCurrency
 import com.mrm.minierp.utils.toSpanishFormat
 import kotlinx.datetime.LocalDate
+import minierp.composeapp.generated.resources.Res
+import minierp.composeapp.generated.resources.mini_erp_symbol
 import org.jetbrains.compose.resources.ExperimentalResourceApi
 import org.jetbrains.compose.resources.decodeToImageBitmap
+import org.jetbrains.compose.resources.painterResource
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 
@@ -443,7 +446,7 @@ private fun CompanyWelcomeCard(
             Surface(
                 modifier = Modifier.size(56.dp),
                 shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.primaryContainer,
+                color = if (logoBitmap != null) MaterialTheme.colorScheme.primaryContainer else Color.White,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.15f))
             ) {
                 if (logoBitmap != null) {
@@ -454,14 +457,12 @@ private fun CompanyWelcomeCard(
                         contentScale = ContentScale.Fit
                     )
                 } else {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Default.Business,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(28.dp)
-                        )
-                    }
+                    Image(
+                        painter = painterResource(Res.drawable.mini_erp_symbol),
+                        contentDescription = "MiniERP",
+                        modifier = Modifier.fillMaxSize().padding(6.dp),
+                        contentScale = ContentScale.Fit
+                    )
                 }
             }
 
