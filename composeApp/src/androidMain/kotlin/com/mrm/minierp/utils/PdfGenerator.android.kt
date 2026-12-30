@@ -217,13 +217,23 @@ actual class PdfGenerator actual constructor() {
         
         pdfDocument.finishPage(page)
         
-        val file = File(context.cacheDir, "doc_${number}.pdf")
+        val previewDir = File(context.cacheDir, "pdf_preview").apply {
+            if (exists()) {
+                listFiles()?.forEach { old -> runCatching { old.delete() } }
+            } else {
+                mkdirs()
+            }
+        }
+        val safeNumber = number.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val safeTitle = title.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val file = File(previewDir, "${safeTitle}_${safeNumber}.pdf")
         try {
-            pdfDocument.writeTo(FileOutputStream(file))
-            openAndroidPdf(context, file)
-        } catch (e: Exception) {}
-        
-        pdfDocument.close()
+            FileOutputStream(file).use { out -> pdfDocument.writeTo(out) }
+            pdfDocument.close()
+            openAndroidPdf(context, file, "$title $number")
+        } catch (_: Exception) {
+            pdfDocument.close()
+        }
     }
     
     private fun scaleBitmap(bm: Bitmap, maxWidth: Int, maxHeight: Int): Bitmap {
@@ -241,13 +251,8 @@ actual class PdfGenerator actual constructor() {
         return Bitmap.createScaledBitmap(bm, width, height, true)
     }
 
-    private fun openAndroidPdf(context: Context, file: File) {
-        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-        val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, "application/pdf")
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
+    private fun openAndroidPdf(context: Context, file: File, title: String) {
+        val intent = PdfViewerActivity.createIntent(context, file, title)
         context.startActivity(intent)
     }
 }
