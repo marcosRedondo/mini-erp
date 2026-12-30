@@ -7,10 +7,8 @@ import com.mrm.minierp.models.Company
 import com.mrm.minierp.models.DeliveryNote
 import com.mrm.minierp.models.Invoice
 import com.mrm.minierp.models.Quote
-import java.io.File
-import java.io.FileOutputStream
+import java.io.ByteArrayOutputStream
 import java.util.*
-import java.awt.Desktop
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 
@@ -99,9 +97,9 @@ actual class PdfGenerator actual constructor() {
         showIva: Boolean = true,
         includeCompanyDetails: Boolean = true
     ) {
-        val tempFile = File.createTempFile("documento_${number}_", ".pdf")
+        val outputStream = ByteArrayOutputStream()
         val document = Document(PageSize.A4, 36f, 36f, 220f, 36f)
-        val writer = PdfWriter.getInstance(document, FileOutputStream(tempFile))
+        val writer = PdfWriter.getInstance(document, outputStream)
         
         val event = HeaderFooterEvent(company, client, title, number, date, expirationDate, includeCompanyDetails)
         writer.pageEvent = event
@@ -328,11 +326,14 @@ actual class PdfGenerator actual constructor() {
         document.add(totalsTable)
         
         document.close()
-        
-        // Abrir el PDF
-        if (Desktop.isDesktopSupported()) {
-            Desktop.getDesktop().open(tempFile)
-        }
+
+        val safeNumber = number.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val safeTitle = title.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        PdfViewerWindow.show(
+            title = "$title $number",
+            suggestedFileName = "${safeTitle}_${safeNumber}.pdf",
+            pdfBytes = outputStream.toByteArray()
+        )
     }
 
     private fun formatCurrency(amount: Double): String {

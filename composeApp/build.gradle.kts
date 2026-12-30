@@ -58,6 +58,7 @@ kotlin {
             implementation(libs.ktor.client.cio)
             implementation(libs.sqldelight.sqlite.driver)
             implementation("com.github.librepdf:openpdf:2.0.3")
+            implementation(libs.pdfbox)
         }
     }
 }
